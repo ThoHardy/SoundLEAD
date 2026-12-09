@@ -71,23 +71,31 @@ figures/
 - **`boxcar`:** input I(t) = 1 from the window start to t_end, 0 afterwards and for the baseline.
 - **SOUNDMODEL elements kept:** `repo_root`, `os.chdir`, `colormap` and the per-recording loop with `tqdm` follow your SOUNDMODEL header cells.
 
-### TGL1 — TG matrices
+### TGL1 — TG matrices (v2, SOUNDMODEL decoder)
 
 For each recording:
-1. **Epochs to 50 Hz.** Down-sampled to 50 Hz with a polyphase anti-aliasing filter, in µV.
-2. **Whitening.** Average-reference basis, then whitening by the no-sound covariance (Ledoit–Wolf shrinkage).
-3. **Reliable evoked subspace.**
-   - The trials of each level are split in two halves.
-   - The evoked responses (each level minus no sound) of the two halves give a cross-covariance; its eigenvectors that hold 95 % of the positive variance form the subspace.
-   - "Reliable" = reproducible across halves.
-4. **TG matrices.** The trials are split again in two halves. On one half, the decoder at training time t is mean(signal levels) − mean(no sound), i.e. LDA (linear discriminant analysis) with identity covariance in the whitened space. On the other half, AUC (area under the ROC curve) is computed from ranks at every test time t′. This gives two matrices, one per half.
-5. **Range.** 0 to 1 s (or the epoch end if shorter, Study 2).
+1. **Epochs to 50 Hz.** The data are down-sampled to 50 Hz with a polyphase anti-aliasing filter, in µV, with no baseline correction.
+2. **Decoder.** At each training time t, the decoder is standardisation followed by L2-regularised logistic regression on all channels. It is trained on the decodability level (`decod_level`, −5 dB in Study 1) vs no sound.
+3. **Leave-one-block-out (LOBO) cross-validation.** For each block, the decoder is trained on the other blocks. Each trial of the held-out block gets a decision value at every test time t′, so no trial is scored by a decoder that saw it. With fewer than 4 blocks (`MIN_BLOCKS`), 5 stratified folds replace the blocks.
+4. **TG matrices.** M[t, t′] is the AUC (area under the ROC, receiver operating characteristic, curve) of −5 dB vs no sound, computed from ranks on the LOBO decision values. It is computed twice, once on the trials of the odd-ranked blocks and once on those of the even-ranked blocks. This gives the two matrices TGL2 needs to choose K and the band by cross-validation.
+   - Their test trials are disjoint, but the decoders share part of their training data, so the two matrices are not fully independent.
+5. **Also saved:** `auc_levels`, the AUC of every level vs no sound over all blocks, from the same decision values. It is meant for comparisons across studies.
+6. **Range.** 0 to 1 s (or the epoch end if shorter, Study 2).
 
-- **Check run:** on 8 Study 1 recordings, these matrices equal the WS3 ones (r = 1.000, largest difference 0.002 AUC; the remaining difference comes from resampling from 100 Hz instead of 500 Hz).
-- **SOUNDMODEL counterpart:** `TemporalGeneralizationMatrix.ipynb`.
-- **Departures:**
-  - That notebook trained a logistic regression on all channels, leave-one-block-out, on the strongest level.
-  - Here: whitened LDA on the reliable subspace, split in halves. This is the WS0/WS1 version, which gives the two independent matrices needed to choose the number of stages by cross-validation (TGL2).
+- **Output:** `tg/<sub>_tg.npz`.
+  - It keeps the keys of the previous version (`Ms`, `t_ms`, `group`, `participant`, `n_per_level`), so TGL2–TGL7 run unchanged.
+  - New keys: `levels`, `auc_levels`, `present`, `n_cv_groups`, `method`.
+- **Old outputs:** TGL2, TGL3, TGL5 and TGL6 skip recordings whose output already exists. So when old-version tg files are found, every output folder is moved to `OUT/archive_<date>/`; nothing is deleted. Turn this off with `ARCHIVE_OLD = False`.
+- **Check run:** on 8 Study 1 test recordings, about 9 s per recording. Correlation between the two half-matrices: r = 0.75 (Active) and 0.55 (Passive, lowest 0.22). TGL2 ran unchanged on the output.
+- **Why v1 was replaced:**
+  - v1 projected the data onto a reliable evoked subspace and whitened them, and both were learned from all trials, test trials included. Its decoder was a linear discriminant analysis (LDA).
+  - Learning the subspace and whitening from test trials made the matrices leak: in TGL1bis, pre-stimulus AUC was 0.534 (Active) and 0.521 (Passive). Every leak-free method gave about 0.50 there.
+  - Once the leak was removed, v1 decoded no better than a plain logistic regression.
+- **SOUNDMODEL counterpart:** `TemporalGeneralizationMatrix.ipynb`, which used the same decoder and LOBO scheme.
+- **Departures from SOUNDMODEL:**
+  - The training level is fixed to `decod_level` for every recording. SOUNDMODEL trained on each recording's strongest level, which differs for the Passive sessions that have a −3 dB level. Fixing it keeps the matrices comparable across recordings.
+  - The AUC is computed separately on odd- and even-ranked blocks to give the two matrices that TGL2 compares.
+  - The data are not baseline-corrected (SOUNDLEAD preprocessing) and are down-sampled to 50 Hz before decoding.
 
 ### TGL2 — Partition into stages
 
