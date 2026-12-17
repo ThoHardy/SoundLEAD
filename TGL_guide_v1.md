@@ -108,7 +108,7 @@ For each recording:
    - H_kl (k ≠ l): generalization between stages (negative = inversion).
    - B_k: diagonal band (a code that keeps changing).
 2. **Fitting.** Boundaries by exhaustive search (20 ms grid, stages ≥ 120 ms), λ ∈ {30, 60} ms, H and B by least squares (`tg_fit`).
-3. **Number of stages.** K ∈ {1, 2, 3} and band on/off are chosen by cross-half cross-validation (CV): fit on one half's matrix, test on the other's. The errors are summed over the group (`tg_cv`, `group_partition`).
+3. **Number of stages.** K ∈ {1, 2, 3} and band on/off are chosen by cross-half cross-validation (CV): fit on one half's matrix, test on the other's. The errors are summed over the group (`tg_cv`, `group_partition`). For the 11MO group in Study2 we fiw K=3.
 4. **Stage labels.**
    - A stage is a square if H_kk ≥ B_k and H_kk > 0.
    - Its peak is the time of maximal group-mean diagonal AUC inside it.
@@ -120,7 +120,7 @@ For each recording:
 
 For each recording and each stage in `STAGES` (default: stage 2):
 1. **Latent.** `decode_latent` (LEADyna), decoder trained inside the stage window, leave-one-block-out, latent at 100 Hz in rest-SD units.
-   - `present_label=None` trains on each recording's strongest level, as in WS3: −3 dB for Passive S11–S20, −5 dB otherwise. Set it to 5 to train everyone on −5 dB.
+   - `present_label=None` trains on each recording's strongest level (ex of Study1: −3 dB for Passive S11–S20, −5 dB otherwise. Set it to 5 to train everyone on −5 dB).
 2. **Windows.**
    - Data window: from 20 ms after the stage start to the stage end, fixed.
    - Baseline: as in `cut_windows`.
